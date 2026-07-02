@@ -1,60 +1,197 @@
-import React from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
-import LandingPage from "./pages/LandingPage.jsx";
-import LoginPage from "./pages/auth/LoginPage.jsx";
-import RegisterPage from "./pages/auth/RegisterPage.jsx";
-// user routes
-import UserDashboard from "./pages/user/UserDashboard.jsx";
-import SearchParking from "./pages/user/SearchParking.jsx";
-import ParkingDetails from "./pages/user/ParkingDetails.jsx";
-import MyBookings from "./pages/user/MyBookings.jsx";
-import BookingCheckout from "./pages/user/BookingCheckout.jsx";
-// owner routes
-import OwnerDashboard from "./pages/owner/OwnerDashboard.jsx";
-import AddParkingSpace from "./pages/owner/AddParkingSpace.jsx";
-import OwnerBookings from "./pages/owner/OwnerBookings.jsx";
-import ManageSpace from "./pages/owner/ManageSpace.jsx";
-import Earnings from "./pages/owner/Earnings.jsx";
-import AvailabilityCalendar from "./pages/owner/AvailabilityCalendar.jsx";
-// admin routes
-import AdminDashboard from "./pages/admin/AdminDashboard.jsx";
-import ManageUsers from "./pages/admin/ManageUsers.jsx";
-import VerifyListings from "./pages/admin/VerifyListings.jsx";
-import VerifyOwners from "./pages/admin/VerifyOwner.jsx";
-import AdminBookings from "./pages/admin/AdminBookings.jsx";
+import { AnimatePresence } from "framer-motion";
+import { AuthProvider } from "./context/AuthContextProvider.jsx";
+import { useAuth } from "./context/useAuth.jsx";
 
-const AppRoutes = () => {
+// Pages
+import LandingPage from "./pages/LandingPage";
+import LoginPage from "./pages/auth/LoginPage";
+import RegisterPage from "./pages/auth/RegisterPage";
+
+// User Pages
+import UserDashboard from "./pages/user/UserDashboard";
+import SearchParking from "./pages/user/SearchParking";
+import ParkingDetails from "./pages/user/ParkingDetails";
+import BookingCheckout from "./pages/user/BookingCheckout";
+import MyBookings from "./pages/user/MyBookings";
+
+// // Owner Pages
+import OwnerDashboard from "./pages/owner/OwnerDashboard";
+// import ManageSpaces from "./pages/owner/ManageSpaces";
+import AddParkingSpace from "./pages/owner/AddParkingSpace";
+// import OwnerBookings from "./pages/owner/OwnerBookings";
+// import AvailabilityCalendar from "./pages/owner/AvailabilityCalendar";
+// import Earnings from "./pages/owner/Earnings";
+
+// Admin Pages
+import AdminDashboard from "./pages/admin/AdminDashboard";
+import ManageUsers from "./pages/admin/ManageUsers";
+import VerifyOwners from "./pages/admin/VerifyOwners";
+import VerifyListings from "./pages/admin/VerifyListings";
+import AdminBookings from "./pages/admin/AdminBookings";
+
+const ProtectedRoute = ({ children, role }) => {
+  const { user } = useAuth();
+  if (!user) return <Navigate to="/login" replace />;
+  if (role && user.role !== role) return <Navigate to="/" replace />;
+  return children;
+};
+
+function AppRoutes() {
   return (
-    <Routes>
-      {/* main routes  */}
-      <Route path="/">{<LandingPage />}</Route>
-      <Route path="/login">{<LoginPage />}</Route>
-      <Route path="/register">{<RegisterPage />}</Route>
-      {/* User routes */}
-      <Route path="/user/dashboard">{<UserDashboard />}</Route>
-      <Route path="/user/search">{<SearchParking />}</Route>
-      <Route path="/user/parking/:id">{<ParkingDetails />}</Route>
-      <Route path="/user/bookings">{<MyBookings />}</Route>
-      <Route path="/user/booking/:id">{<BookingCheckout />}</Route>
-      {/* Owner routes */}
-      <Route path="/owner/dashboard">{<OwnerDashboard />}</Route>
-      <Route path="/owner/spaces/add">{<AddParkingSpace />}</Route>
-      <Route path="/owner/bookings">{<OwnerBookings />}</Route>
-      <Route path="/owner/spaces">{<ManageSpace />}</Route>
-      <Route path="/owner/earnings">{<Earnings />}</Route>
-      <Route path="/owner/calendar">{<AvailabilityCalendar />}</Route>
-      {/* admin routes */}
-      <Route path="/admin/dashboard">{<AdminDashboard />}</Route>
-      <Route path="/admin/users">{<ManageUsers />}</Route>
-      <Route path="/admin/verify-listings">{<VerifyListings />}</Route>
-      <Route path="/admin/verify-owners">{<VerifyOwners />}</Route>
-      <Route path="/admin/bookings">{<AdminBookings />}</Route>
-    </Routes>
-  );
-};
+    <AnimatePresence mode="wait">
+      <Routes>
+        {/* Public */}
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
 
-const App = () => {
-  return <AppRoutes />;
-};
+        {/* User Routes */}
+        <Route
+          path="/user/dashboard"
+          element={
+            <ProtectedRoute role="user">
+              <UserDashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/user/search"
+          element={
+            <ProtectedRoute role="user">
+              <SearchParking />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/user/parking/:id"
+          element={
+            <ProtectedRoute role="user">
+              <ParkingDetails />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/user/booking/:id"
+          element={
+            <ProtectedRoute role="user">
+              <BookingCheckout />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/user/bookings"
+          element={
+            <ProtectedRoute role="user">
+              <MyBookings />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Owner Routes */}
+        <Route
+          path="/owner/dashboard"
+          element={
+            <ProtectedRoute role="owner">
+              <OwnerDashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/owner/spaces"
+          element={
+            <ProtectedRoute role="owner">
+              <ManageSpaces />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/owner/spaces/add"
+          element={
+            <ProtectedRoute role="owner">
+              <AddParkingSpace />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/owner/bookings"
+          element={
+            <ProtectedRoute role="owner">
+              <OwnerBookings />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/owner/calendar"
+          element={
+            <ProtectedRoute role="owner">
+              <AvailabilityCalendar />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/owner/earnings"
+          element={
+            <ProtectedRoute role="owner">
+              <Earnings />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Admin Routes */}
+        <Route
+          path="/admin/dashboard"
+          element={
+            <ProtectedRoute role="admin">
+              <AdminDashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/users"
+          element={
+            <ProtectedRoute role="admin">
+              <ManageUsers />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/verify-owners"
+          element={
+            <ProtectedRoute role="admin">
+              <VerifyOwners />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/verify-listings"
+          element={
+            <ProtectedRoute role="admin">
+              <VerifyListings />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/bookings"
+          element={
+            <ProtectedRoute role="admin">
+              <AdminBookings />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </AnimatePresence>
+  );
+}
+
+function App() {
+  return (
+    <AuthProvider>
+      <AppRoutes />
+    </AuthProvider>
+  );
+}
 
 export default App;
