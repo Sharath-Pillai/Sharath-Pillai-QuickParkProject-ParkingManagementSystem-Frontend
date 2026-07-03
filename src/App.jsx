@@ -4,31 +4,31 @@ import { AuthProvider } from "./context/AuthContextProvider.jsx";
 import { useAuth } from "./context/useAuth.jsx";
 
 // Pages
-import LandingPage from "./pages/LandingPage";
-import LoginPage from "./pages/auth/LoginPage";
-import RegisterPage from "./pages/auth/RegisterPage";
+import LandingPage from "./pages/LandingPage.jsx";
+import LoginPage from "./pages/auth/LoginPage.jsx";
+import RegisterPage from "./pages/auth/RegisterPage.jsx";
 
 // User Pages
-import UserDashboard from "./pages/user/UserDashboard";
-import SearchParking from "./pages/user/SearchParking";
-import ParkingDetails from "./pages/user/ParkingDetails";
-import BookingCheckout from "./pages/user/BookingCheckout";
-import MyBookings from "./pages/user/MyBookings";
+import UserDashboard from "./pages/user/UserDashboard.jsx";
+import SearchParking from "./pages/user/SearchParking.jsx";
+import ParkingDetails from "./pages/user/ParkingDetails.jsx";
+import BookingCheckout from "./pages/user/BookingCheckout.jsx";
+import MyBookings from "./pages/user/MyBookings.jsx";
 
-// // Owner Pages
-import OwnerDashboard from "./pages/owner/OwnerDashboard";
-import ManageSpaces from "./pages/owner/ManageSpace";
-import AddParkingSpace from "./pages/owner/AddParkingSpace";
+// Owner Pages
+import OwnerDashboard from "./pages/owner/OwnerDashboard.jsx";
+import ManageSpaces from "./pages/owner/ManageSpace.jsx";
+import AddParkingSpace from "./pages/owner/AddParkingSpace.jsx";
 import OwnerBookings from "./pages/owner/OwnerBookings";
-import AvailabilityCalendar from "./pages/owner/AvailabilityCalendar";
-import Earnings from "./pages/owner/Earnings";
+import AvailabilityCalendar from "./pages/owner/AvailabilityCalendar.jsx";
+import Earnings from "./pages/owner/Earnings.jsx";
 
 // Admin Pages
-import AdminDashboard from "./pages/admin/AdminDashboard";
-import ManageUsers from "./pages/admin/ManageUsers";
-import VerifyOwners from "./pages/admin/VerifyOwners";
-import VerifyListings from "./pages/admin/VerifyListings";
-import AdminBookings from "./pages/admin/AdminBookings";
+import AdminDashboard from "./pages/admin/AdminDashboard.jsx";
+import ManageUsers from "./pages/admin/ManageUsers.jsx";
+import VerifyOwners from "./pages/admin/VerifyOwners.jsx";
+import VerifyListings from "./pages/admin/VerifyListings.jsx";
+import AdminBookings from "./pages/admin/AdminBookings.jsx";
 
 const ProtectedRoute = ({ children, role }) => {
   const { user } = useAuth();
