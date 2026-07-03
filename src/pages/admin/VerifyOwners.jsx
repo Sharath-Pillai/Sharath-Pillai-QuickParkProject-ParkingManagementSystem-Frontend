@@ -1,172 +1,166 @@
 import React, { useState, useEffect } from 'react';
-import { Search, UserX, UserCheck, Mail, Phone, Trash2 } from 'lucide-react';
+import { CheckCircle, XCircle, Phone, Mail, FileText } from 'lucide-react';
 import DashboardLayout from '../../components/common/DashboardLayout.jsx';
 import { adminAPI } from '../../services/api.js';
 import { useAuth } from '../../context/useAuth.jsx';
 import { useToast } from '../../context/useToast.jsx';
 import { Skeleton } from '../../components/common/Skeleton.jsx';
 
-export default function ManageUsers() {
+export default function VerifyOwners() {
   const { token } = useAuth();
   const toast = useToast();
 
-  const [users, setUsers] = useState([]);
+  const [owners, setOwners] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('pending');
 
-  const fetchUsers = () => {
+  const fetchOwners = () => {
     if (!token) return;
     setLoading(true);
     adminAPI.getUsers(token)
       .then(res => {
         if (Array.isArray(res)) {
-          setUsers(res);
+          // Filter only users with role === 'owner'
+          const ownerUsers = res.filter(u => u.role === 'owner');
+          setOwners(ownerUsers);
         } else {
-          setUsers([]);
+          setOwners([]);
         }
       })
       .catch(err => {
         console.error(err);
-        toast.error("Failed to load users directory.");
+        toast.error("Failed to load owners directory.");
       })
       .finally(() => setLoading(false));
   };
 
   useEffect(() => {
-    fetchUsers();
+    fetchOwners();
   }, [token]);
 
-  const toggle = async (id) => {
+  const verify = async (id, status) => {
     try {
-      const res = await adminAPI.toggleUserStatus(id, token);
-      if (res && res.success) {
-        toast.success(res.message || "User status updated.");
-        fetchUsers();
+      let res;
+      if (status === 'verified') {
+        res = await adminAPI.verifyOwner(id, token);
       } else {
-        toast.error(res?.error || "Status update failed.");
+        res = await adminAPI.rejectOwner(id, token);
+      }
+
+      if (res && !res.error) {
+        toast.success(`Owner registration ${status === 'verified' ? 'approved' : 'rejected'} successfully.`);
+        fetchOwners();
+      } else {
+        toast.error(res?.error || "Action failed.");
       }
     } catch (err) {
-      toast.error(err.message || "Failed to update status.");
+      toast.error(err.message || "Failed to complete verification process.");
     }
   };
 
-  const deleteUser = async (id) => {
-    if (!window.confirm("Are you sure you want to delete this user completely?")) return;
-    try {
-      const res = await adminAPI.deleteUser(id, token);
-      if (res && res.success) {
-        toast.success(res.message || "User deleted.");
-        fetchUsers();
-      } else {
-        toast.error(res?.error || "Delete failed.");
-      }
-    } catch (err) {
-      toast.error(err.message || "Failed to delete user.");
-    }
-  };
-
-  const filtered = users.filter(u =>
-    u.name?.toLowerCase().includes(search.toLowerCase()) ||
-    u.email?.toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = owners.filter(o => {
+    if (filter === 'all') return true;
+    const isVerified = o.verified === true;
+    return filter === 'verified' ? isVerified : !isVerified;
+  });
 
   return (
     <DashboardLayout>
       <div className="mb-8">
-        <h1 className="text-3xl font-bold text-slate-800 font-outfit" style={{ fontFamily: 'Outfit, sans-serif' }}>Manage Users</h1>
-        <p className="text-sm mt-1 text-slate-500 font-semibold">{filtered.length} registered users</p>
+        <h1 className="text-3xl font-bold text-slate-800 font-outfit" style={{ fontFamily: 'Outfit, sans-serif' }}>Verify Owners</h1>
+        <p className="text-sm mt-1 text-slate-500 font-semibold">{owners.filter(o => !o.verified).length} pending verifications</p>
       </div>
 
-      <div className="glass-card p-5 mb-6 bg-white border border-slate-100 rounded-3xl shadow-sm">
-        <div className="relative w-full">
-          <Search size={15} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input 
-            type="text" 
-            value={search} 
-            onChange={e => setSearch(e.target.value)} 
-            placeholder="Search users by name or email..." 
-            className="input-field w-full p-3 pl-12 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm" 
-          />
+      <div className="flex gap-2 mb-6">
+        {['pending', 'verified', 'all'].map(f => (
+          <button key={f} onClick={() => setFilter(f)}
+            className={`px-4 py-2.5 rounded-xl text-xs font-semibold capitalize transition-all cursor-pointer ${
+              filter === f 
+                ? 'bg-indigo-600 text-white shadow-sm' 
+                : 'bg-white text-slate-500 hover:bg-slate-50 border border-slate-200'
+            }`}
+          >
+            {f}
+          </button>
+        ))}
+      </div>
+
+      {loading ? (
+        <div className="space-y-4">
+          {Array.from({ length: 2 }).map((_, i) => (
+            <div key={i} className="glass-card p-6 md:p-8 bg-white border border-slate-100 rounded-3xl">
+              <Skeleton variant="text" className="w-1/2 h-6 mb-2" />
+              <Skeleton variant="text" className="w-1/3" />
+            </div>
+          ))}
         </div>
-      </div>
+      ) : filtered.length === 0 ? (
+        <div className="glass-card p-12 bg-white border border-slate-100 rounded-3xl text-center text-slate-400">
+          <p className="text-sm font-semibold">No owners match the selected filter.</p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {filtered.map((owner) => {
+            const avatarInitials = owner.name ? owner.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() : 'OW';
+            const verificationStatusLabel = owner.verified ? 'verified' : 'pending';
+            
+            return (
+              <div key={owner._id} className="glass-card p-6 md:p-8 bg-white border border-slate-100 rounded-3xl shadow-sm">
+                <div className="flex flex-col lg:flex-row lg:items-center gap-6 w-full">
+                  <div className="flex items-center gap-4 flex-1">
+                    <div className="avatar w-14 h-14 text-lg font-bold bg-indigo-50 text-indigo-700 rounded-full flex items-center justify-center shrink-0">{avatarInitials}</div>
+                    <div>
+                      <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+                        <h3 className="font-bold text-slate-800 text-lg">{owner.name}</h3>
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full capitalize ${
+                          owner.verified ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
+                        }`}>{verificationStatusLabel}</span>
+                      </div>
+                      <div className="flex items-center gap-4 text-xs font-semibold text-slate-400 flex-wrap">
+                        <span className="flex items-center gap-1"><Mail size={13} />{owner.email}</span>
+                        {owner.phone && <span className="flex items-center gap-1"><Phone size={13} />{owner.phone}</span>}
+                      </div>
+                      {(owner.govtId || owner.govtIdType) && (
+                        <div className="flex items-center gap-1 mt-1.5 text-xs text-slate-400 font-semibold capitalize">
+                          <FileText size={12} /> ID: {owner.govtIdType} • {owner.govtId}
+                        </div>
+                      )}
+                      {owner.address && (
+                        <div className="text-[11px] text-slate-400 mt-1 font-semibold">
+                          📍 {owner.address}
+                        </div>
+                      )}
+                    </div>
+                  </div>
 
-      <div className="glass-card bg-white border border-slate-100 rounded-3xl overflow-hidden shadow-sm">
-        {loading ? (
-          <div className="p-6 space-y-4">
-            <Skeleton variant="text" className="w-full h-8" />
-            <Skeleton variant="text" className="w-full h-8" />
-            <Skeleton variant="text" className="w-full h-8" />
-          </div>
-        ) : filtered.length === 0 ? (
-          <p className="text-slate-400 text-sm text-center py-8">No users found.</p>
-        ) : (
-          <div className="table-responsive-wrapper">
-            <table className="data-table w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-slate-50 text-slate-400 text-xs font-bold uppercase tracking-wider border-b border-slate-100">
-                  <th className="p-4">User</th>
-                  <th className="p-4">Contact</th>
-                  <th className="p-4">Joined</th>
-                  <th className="p-4">Status</th>
-                  <th className="p-4">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-700 text-xs font-semibold">
-                {filtered.map((u) => {
-                  const initials = u.name ? u.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() : 'US';
-                  
-                  return (
-                    <tr key={u._id} className="hover:bg-slate-50/50 transition-colors">
-                      <td className="p-4">
-                        <div className="flex items-center gap-3">
-                          <div className="avatar w-10 h-10 text-xs font-bold bg-indigo-50 text-indigo-700 rounded-full flex items-center justify-center shrink-0">{initials}</div>
-                          <div>
-                            <div className="font-bold text-slate-800 text-sm">{u.name}</div>
-                            <div className="text-[10px] text-indigo-600 font-bold capitalize mt-0.5">{u.role}</div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="p-4">
-                        <div className="flex items-center gap-1.5 text-slate-600 mb-0.5"><Mail size={12} /> {u.email}</div>
-                        {u.phone && <div className="flex items-center gap-1.5 text-slate-400 text-[10px]"><Phone size={12} /> {u.phone}</div>}
-                      </td>
-                      <td className="p-4 text-slate-500">{new Date(u.createdAt).toLocaleDateString()}</td>
-                      <td className="p-4">
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                          u.isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
-                        }`}>{u.isActive ? 'Active' : 'Suspended'}</span>
-                      </td>
-                      <td className="p-4">
-                        <div className="flex gap-2">
-                          <button
-                            onClick={() => toggle(u._id)}
-                            className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                              u.isActive 
-                                ? 'bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-600' 
-                                : 'bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-600'
-                            }`}
-                          >
-                            {u.isActive ? <><UserX size={12} /> Suspend</> : <><UserCheck size={12} /> Activate</>}
-                          </button>
-                          {u.role !== 'admin' && (
-                            <button
-                              onClick={() => deleteUser(u._id)}
-                              className="p-1.5 rounded-lg bg-slate-50 hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200 hover:border-rose-200 transition-all cursor-pointer animate-none"
-                              title="Delete Account"
-                            >
-                              <Trash2 size={12} />
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+                  <div className="grid grid-cols-2 gap-3 text-center w-full lg:w-auto lg:min-w-40 shrink-0 font-semibold text-xs text-slate-500">
+                    {[
+                      { label: 'Status', value: owner.isActive ? 'Active' : 'Suspended' },
+                      { label: 'Joined', value: new Date(owner.createdAt).toLocaleDateString() },
+                    ].map(s => (
+                      <div key={s.label} className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                        <div className="font-bold text-slate-800 text-sm">{s.value}</div>
+                        <div className="text-[10px] text-slate-400 mt-0.5">{s.label}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {!owner.verified && (
+                    <div className="flex gap-2 shrink-0 w-full lg:w-auto">
+                      <button onClick={() => verify(owner._id, 'verified')} className="flex-1 lg:flex-initial flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-emerald-600 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 transition-colors cursor-pointer">
+                        <CheckCircle size={15} /> Approve
+                      </button>
+                      <button onClick={() => verify(owner._id, 'rejected')} className="flex-1 lg:flex-initial flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 hover:bg-rose-100 transition-colors cursor-pointer">
+                        <XCircle size={15} /> Reject
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </DashboardLayout>
   );
 }

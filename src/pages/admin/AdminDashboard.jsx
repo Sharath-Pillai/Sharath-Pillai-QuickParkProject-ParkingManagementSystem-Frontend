@@ -1,183 +1,276 @@
-import React, { useState, useEffect } from 'react';
-import { Search, Calendar } from 'lucide-react';
-import DashboardLayout from '../../components/common/DashboardLayout.jsx';
-import { bookingsAPI } from '../../services/api.js';
-import { useAuth } from '../../context/useAuth.jsx';
-import { useToast } from '../../context/useToast.jsx';
-import { Skeleton } from '../../components/common/Skeleton.jsx';
+import React, { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
+import {
+  Users,
+  MapPin,
+  Calendar,
+  DollarSign,
+  AlertTriangle,
+  Shield,
+  ArrowUpRight,
+} from "lucide-react";
+import DashboardLayout from "../../components/common/DashboardLayout.jsx";
+import { adminAPI } from "../../services/api.js";
+import { useAuth } from "../../context/useAuth.jsx";
+import { useToast } from "../../context/useToast.jsx";
+import { Skeleton } from "../../components/common/Skeleton.jsx";
 
-const statusColors = { 
-  confirmed: 'bg-emerald-100 text-emerald-700', 
-  pending: 'bg-amber-100 text-amber-700', 
-  completed: 'bg-indigo-100 text-indigo-700', 
-  cancelled: 'bg-rose-100 text-rose-700' 
-};
+const StatCard = ({ icon: Icon, label, value, sub, color, trend }) => (
+  <div className="stat-card p-5 bg-white border border-slate-100 rounded-3xl shadow-sm hover:shadow-md transition-shadow relative">
+    <div className="flex items-start justify-between mb-4">
+      <div
+        className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0"
+        style={{ background: color }}
+      >
+        <Icon size={22} color="white" />
+      </div>
+      {trend && (
+        <span className="text-xs bg-emerald-100 text-emerald-700 font-bold px-2 py-0.5 rounded-full">
+          +{trend}%
+        </span>
+      )}
+    </div>
+    <div
+      className="text-3xl font-bold mb-1 text-slate-800 font-outfit"
+      style={{ fontFamily: "Outfit, sans-serif" }}
+    >
+      {value}
+    </div>
+    <div className="text-sm font-semibold text-slate-700 mb-0.5">{label}</div>
+    {sub && <div className="text-xs text-slate-400 font-semibold">{sub}</div>}
+  </div>
+);
 
-export default function AdminBookings() {
+export default function AdminDashboard() {
   const { token } = useAuth();
   const toast = useToast();
 
-  const [bookings, setBookings] = useState([]);
+  const [stats, setStats] = useState(null);
+  const [users, setUsers] = useState([]);
+  const [pendingOwners, setPendingOwners] = useState([]);
+  const [pendingListings, setPendingListings] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState('all');
-  const [search, setSearch] = useState('');
-
-  const fetchBookings = () => {
-    if (!token) return;
-    setLoading(true);
-    bookingsAPI.getAdminBookings(token)
-      .then(res => {
-        if (Array.isArray(res)) {
-          setBookings(res);
-        } else {
-          setBookings([]);
-        }
-      })
-      .catch(err => {
-        console.error(err);
-        toast.error("Failed to load platform reservations.");
-      })
-      .finally(() => setLoading(false));
-  };
 
   useEffect(() => {
-    fetchBookings();
+    if (!token) return;
+    setLoading(true);
+
+    Promise.all([
+      adminAPI.getDashboardStats(token),
+      adminAPI.getUsers(token),
+      adminAPI.getPendingOwners(token),
+      adminAPI.getPendingListings(token),
+    ])
+      .then(([statsRes, usersRes, ownersRes, listingsRes]) => {
+        if (statsRes && !statsRes.error) setStats(statsRes);
+        if (Array.isArray(usersRes)) setUsers(usersRes.slice(0, 4));
+        if (Array.isArray(ownersRes)) setPendingOwners(ownersRes);
+        if (Array.isArray(listingsRes)) setPendingListings(listingsRes);
+      })
+      .catch((err) => {
+        console.error(err);
+        toast.error("Failed to load platform dashboard data.");
+      })
+      .finally(() => setLoading(false));
   }, [token]);
 
-  const filtered = bookings.filter(b => {
-    const matchFilter = filter === 'all' || b.status === filter;
-    const userName = b.user?.name || "Driver";
-    const spaceName = b.parkingSlot?.name || "Parking Space";
-    
-    const matchSearch = userName.toLowerCase().includes(search.toLowerCase()) || 
-      spaceName.toLowerCase().includes(search.toLowerCase()) ||
-      b._id.toLowerCase().includes(search.toLowerCase());
-      
-    return matchFilter && matchSearch;
-  });
-
-  const totalRevenue = bookings
-    .filter(b => b.status !== 'cancelled' && b.paymentStatus === 'completed')
-    .reduce((s, b) => s + (b.totalPrice || 0), 0);
+  const statCards = [
+    {
+      icon: Users,
+      label: "Platform Users",
+      value: stats?.totalUsers || 0,
+      sub: "Drivers registered",
+      color: "var(--gradient-accent)",
+      trend: 12,
+    },
+    {
+      icon: Shield,
+      label: "Space Owners",
+      value: stats?.totalOwners || 0,
+      sub: `${stats?.pendingOwners || 0} pending KYC`,
+      color: "var(--gradient-primary)",
+      trend: 8,
+    },
+    {
+      icon: MapPin,
+      label: "Approved Spaces",
+      value: stats?.totalListings || 0,
+      sub: `${stats?.pendingListings || 0} pending review`,
+      color: "var(--gradient-success)",
+      trend: 15,
+    },
+    {
+      icon: Calendar,
+      label: "Platform Bookings",
+      value: stats?.totalBookings || 0,
+      sub: `${stats?.confirmedBookings || 0} confirmed`,
+      color: "var(--gradient-secondary)",
+      trend: 23,
+    },
+    {
+      icon: DollarSign,
+      label: "Commission Revenue",
+      value: `₹${(stats?.totalRevenue || 0).toLocaleString("en-IN")}`,
+      sub: "10% commission fee",
+      color: "var(--gradient-warning)",
+      trend: 18,
+    },
+    {
+      icon: AlertTriangle,
+      label: "Active Alerts",
+      value: stats?.cancelledBookings || 0,
+      sub: "Cancelled requests",
+      color: "linear-gradient(135deg,#ef4444,#ec4899)",
+    },
+  ];
 
   return (
     <DashboardLayout>
       <div className="mb-8">
-        <h1 className="text-3xl font-bold text-slate-800 font-outfit" style={{ fontFamily: 'Outfit, sans-serif' }}>All Bookings</h1>
-        <p className="text-sm mt-1 text-slate-500 font-semibold">Platform-wide booking management</p>
+        <h1
+          className="text-3xl font-bold text-slate-800 font-outfit"
+          style={{ fontFamily: "Outfit, sans-serif" }}
+        >
+          Admin Dashboard
+        </h1>
+        <p className="text-sm mt-1 text-slate-500 font-semibold">
+          Platform overview and management 🛡️
+        </p>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        {[
-          { label: 'Total Bookings', value: bookings.length, color: 'rgba(79, 70, 229, 0.05)', text: '#4f46e5' },
-          { label: 'Confirmed', value: bookings.filter(b => b.status === 'confirmed').length, color: 'rgba(16, 185, 129, 0.05)', text: '#10b981' },
-          { label: 'Pending', value: bookings.filter(b => b.status === 'pending').length, color: 'rgba(245, 158, 11, 0.05)', text: '#f59e0b' },
-          { label: 'Revenue Generated', value: `₹${totalRevenue.toLocaleString('en-IN')}`, color: 'rgba(6, 182, 212, 0.05)', text: '#06b6d4' },
-        ].map(s => (
-          <div key={s.label} className="stat-card p-5 bg-white border border-slate-100 rounded-3xl shadow-sm text-center relative" style={{ borderLeft: `4px solid ${s.text}` }}>
-            <div className="text-2xl font-bold font-outfit" style={{ color: s.text, fontFamily: 'Outfit, sans-serif' }}>{s.value}</div>
-            <div className="text-xs text-slate-400 font-bold mt-1 uppercase tracking-wider">{s.label}</div>
-          </div>
-        ))}
-      </div>
-
-      <div className="glass-card p-5 mb-6 bg-white border border-slate-100 rounded-3xl shadow-sm flex flex-wrap gap-4 items-center justify-between">
-        <div className="relative flex-1 min-w-50">
-          <Search size={15} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input 
-            type="text" 
-            value={search} 
-            onChange={e => setSearch(e.target.value)} 
-            placeholder="Search bookings by ID, driver name, space..." 
-            className="input-field w-full p-3 pl-12 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm" 
-          />
-        </div>
-        <div className="flex gap-1.5 flex-wrap">
-          {['all', 'pending', 'confirmed', 'completed', 'cancelled'].map(f => (
-            <button 
-              key={f} 
-              onClick={() => setFilter(f)} 
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold capitalize transition-all cursor-pointer ${
-                filter === f 
-                  ? 'bg-indigo-600 text-white shadow-sm' 
-                  : 'bg-white text-slate-500 hover:bg-slate-50 border border-slate-200'
-              }`}
+      {loading ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div
+              key={i}
+              className="stat-card p-5 bg-white border border-slate-100 rounded-3xl shadow-sm"
             >
-              {f}
-            </button>
+              <Skeleton variant="circle" className="w-12 h-12 shrink-0 mb-3" />
+              <Skeleton variant="text" className="w-1/2 h-6" />
+            </div>
           ))}
         </div>
-      </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+          {statCards.map((s) => (
+            <StatCard key={s.label} {...s} />
+          ))}
+        </div>
+      )}
 
-      <div className="glass-card bg-white border border-slate-100 rounded-3xl overflow-hidden shadow-sm">
-        {loading ? (
-          <div className="p-6 space-y-4">
-            <Skeleton variant="text" className="w-full h-8" />
-            <Skeleton variant="text" className="w-full h-8" />
-            <Skeleton variant="text" className="w-full h-8" />
+      <div className="grid lg:grid-cols-2 gap-6 mb-6">
+        {/* Pending Actions */}
+        <div className="glass-card p-6 bg-white border border-slate-100 rounded-3xl shadow-sm flex flex-col justify-between">
+          <h2 className="text-lg font-bold text-slate-700 mb-5 font-outfit">
+            Pending Verification Queues
+          </h2>
+          <div className="space-y-3.5 flex-1">
+            <Link to="/admin/verify-owners" style={{ textDecoration: "none" }}>
+              <div className="flex items-center gap-3 p-4 rounded-xl border border-amber-100 bg-amber-50/40 hover:bg-amber-50 transition-colors cursor-pointer">
+                <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-amber-100">
+                  <Shield size={18} className="text-amber-600" />
+                </div>
+                <div className="flex-1">
+                  <div className="font-bold text-slate-800 text-sm">
+                    Owner KYC Verifications
+                  </div>
+                  <div className="text-xs text-slate-400 mt-0.5">
+                    {pendingOwners.length} owners waiting review
+                  </div>
+                </div>
+                <ArrowUpRight size={16} className="text-amber-600" />
+              </div>
+            </Link>
+            <Link
+              to="/admin/verify-listings"
+              style={{ textDecoration: "none" }}
+            >
+              <div className="flex items-center gap-3 p-4 rounded-xl border border-indigo-100 bg-indigo-50/40 hover:bg-indigo-50 transition-colors cursor-pointer">
+                <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-indigo-100">
+                  <MapPin size={18} className="text-indigo-600" />
+                </div>
+                <div className="flex-1">
+                  <div className="font-bold text-slate-800 text-sm">
+                    Listing Approval Reviews
+                  </div>
+                  <div className="text-xs text-slate-400 mt-0.5">
+                    {pendingListings.length} spaces pending approval
+                  </div>
+                </div>
+                <ArrowUpRight size={16} className="text-indigo-600" />
+              </div>
+            </Link>
           </div>
-        ) : filtered.length === 0 ? (
-          <div className="p-12 text-center text-slate-400">
-            <Calendar size={40} className="mx-auto mb-3 text-slate-300 animate-none" />
-            <p className="text-sm font-semibold">No bookings found for the selected filter.</p>
+        </div>
+
+        {/* Recent Registered Users */}
+        <div className="glass-card bg-white border border-slate-100 rounded-3xl overflow-hidden shadow-sm">
+          <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+            <h2 className="font-bold text-slate-700 text-base font-outfit">
+              Recent Platform Users
+            </h2>
+            <Link
+              to="/admin/users"
+              className="text-xs text-indigo-600 font-bold hover:underline"
+              style={{ textDecoration: "none" }}
+            >
+              View all →
+            </Link>
           </div>
-        ) : (
-          <div className="table-responsive-wrapper">
+          {loading ? (
+            <div className="p-6 space-y-4">
+              <Skeleton variant="text" className="w-full h-8" />
+              <Skeleton variant="text" className="w-full h-8" />
+            </div>
+          ) : users.length === 0 ? (
+            <p className="text-slate-400 text-sm text-center py-6">
+              No users registered.
+            </p>
+          ) : (
             <table className="data-table w-full text-left border-collapse">
               <thead>
-                <tr className="bg-slate-50 text-slate-400 text-xs font-bold uppercase tracking-wider border-b border-slate-100">
-                  <th className="p-4">Booking ID</th>
-                  <th className="p-4">Driver</th>
-                  <th className="p-4">Parking Space</th>
-                  <th className="p-4">Date & Time</th>
-                  <th className="p-4">Duration</th>
-                  <th className="p-4">Amount</th>
-                  <th className="p-4">Payment</th>
-                  <th className="p-4">Status</th>
+                <tr className="bg-slate-50 text-slate-400 text-[10px] font-bold uppercase border-b border-slate-100">
+                  <th className="p-3">User</th>
+                  <th className="p-3">Role</th>
+                  <th className="p-3">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700 text-xs font-semibold">
-                {filtered.map((b) => {
-                  const driverName = b.user?.name || "Driver";
-                  const spaceName = b.parkingSlot?.name || "Parking Space";
-                  
-                  return (
-                    <tr key={b._id} className="hover:bg-slate-50/50 transition-colors">
-                      <td className="p-4 text-xs font-bold text-slate-400 uppercase">#{b._id.substring(18)}</td>
-                      <td className="p-4">
-                        <div className="flex items-center gap-2">
-                          <div className="avatar w-8 h-8 text-xs font-bold bg-indigo-50 text-indigo-700 rounded-full flex items-center justify-center shrink-0">
-                            {driverName.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase()}
+                {users.map((u) => (
+                  <tr key={u._id}>
+                    <td className="p-3">
+                      <div className="flex items-center gap-2">
+                        <div className="avatar w-8 h-8 text-[10px] font-bold bg-indigo-50 text-indigo-700 rounded-full flex items-center justify-center">
+                          {u.name.substring(0, 2).toUpperCase()}
+                        </div>
+                        <div>
+                          <div className="text-sm font-bold text-slate-800">
+                            {u.name}
                           </div>
-                          <div>
-                            <span className="text-sm font-bold text-slate-800">{driverName}</span>
-                            {b.vehicleRegNumber && <div className="text-[10px] text-slate-400 mt-0.5 font-bold">{b.vehicleRegNumber}</div>}
+                          <div className="text-[10px] text-slate-400 mt-0.5">
+                            {u.email}
                           </div>
                         </div>
-                      </td>
-                      <td className="p-4">
-                        <div className="font-bold text-slate-800 text-sm">{spaceName}</div>
-                        <div className="text-slate-400 text-[10px] mt-0.5 font-bold">Slot: {b.slotNumber || 'TBD'}</div>
-                      </td>
-                      <td className="p-4">
-                        <div className="text-slate-700 font-bold">{new Date(b.startDate).toLocaleDateString()}</div>
-                        <span className="text-[10px] text-slate-400 font-semibold">{new Date(b.startDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                      </td>
-                      <td className="p-4 text-slate-600">{b.hours} hrs</td>
-                      <td className="p-4 font-bold text-indigo-600">₹{b.totalPrice}</td>
-                      <td className="p-4 text-[10px] text-slate-400 font-bold uppercase">{b.paymentMethod || 'none'}</td>
-                      <td className="p-4">
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full capitalize ${statusColors[b.status] || 'bg-slate-100 text-slate-700'}`}>
-                          {b.status}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
+                      </div>
+                    </td>
+                    <td className="p-3 capitalize text-slate-600">{u.role}</td>
+                    <td className="p-3">
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                          u.isActive
+                            ? "bg-emerald-100 text-emerald-700"
+                            : "bg-rose-100 text-rose-700"
+                        }`}
+                      >
+                        {u.isActive ? "Active" : "Deactivated"}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </DashboardLayout>
   );

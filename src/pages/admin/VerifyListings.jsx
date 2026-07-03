@@ -1,172 +1,241 @@
-import React, { useState, useEffect } from 'react';
-import { Search, UserX, UserCheck, Mail, Phone, Trash2 } from 'lucide-react';
-import DashboardLayout from '../../components/common/DashboardLayout.jsx';
-import { adminAPI } from '../../services/api.js';
-import { useAuth } from '../../context/useAuth.jsx';
-import { useToast } from '../../context/useToast.jsx';
-import { Skeleton } from '../../components/common/Skeleton.jsx';
+import React, { useState, useEffect } from "react";
+import { CheckCircle, XCircle, MapPin, Star } from "lucide-react";
+import DashboardLayout from "../../components/common/DashboardLayout.jsx";
+import { adminAPI, parkingSlotsAPI } from "../../services/api.js";
+import { useAuth } from "../../context/useAuth.jsx";
+import { useToast } from "../../context/useToast.jsx";
+import { Skeleton } from "../../components/common/Skeleton.jsx";
 
-export default function ManageUsers() {
+export default function VerifyListings() {
   const { token } = useAuth();
   const toast = useToast();
 
-  const [users, setUsers] = useState([]);
+  const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState("pending");
 
-  const fetchUsers = () => {
+  const fetchListings = () => {
     if (!token) return;
     setLoading(true);
-    adminAPI.getUsers(token)
-      .then(res => {
-        if (Array.isArray(res)) {
-          setUsers(res);
-        } else {
-          setUsers([]);
-        }
-      })
-      .catch(err => {
-        console.error(err);
-        toast.error("Failed to load users directory.");
-      })
-      .finally(() => setLoading(false));
+
+    if (filter === "pending") {
+      adminAPI
+        .getPendingListings(token)
+        .then((res) => {
+          if (Array.isArray(res)) {
+            setListings(res);
+          } else {
+            setListings([]);
+          }
+        })
+        .catch((err) => {
+          console.error(err);
+          toast.error("Failed to load pending listings.");
+        })
+        .finally(() => setLoading(false));
+    } else {
+      // Fetch all public slots for approved / all listings
+      parkingSlotsAPI
+        .getAll()
+        .then((res) => {
+          if (Array.isArray(res)) {
+            if (filter === "approved") {
+              setListings(res.filter((s) => s.status === "approved"));
+            } else {
+              setListings(res);
+            }
+          } else {
+            setListings([]);
+          }
+        })
+        .catch((err) => {
+          console.error(err);
+          toast.error("Failed to load approved listings.");
+        })
+        .finally(() => setLoading(false));
+    }
   };
 
   useEffect(() => {
-    fetchUsers();
-  }, [token]);
+    fetchListings();
+  }, [filter, token]);
 
-  const toggle = async (id) => {
+  const verify = async (id, status) => {
     try {
-      const res = await adminAPI.toggleUserStatus(id, token);
-      if (res && res.success) {
-        toast.success(res.message || "User status updated.");
-        fetchUsers();
+      let res;
+      if (status === "approved") {
+        res = await adminAPI.verifyListing(id, token);
       } else {
-        toast.error(res?.error || "Status update failed.");
+        res = await adminAPI.rejectListing(id, token);
+      }
+
+      if (res && !res.error) {
+        toast.success(
+          `Parking listing ${status === "approved" ? "approved" : "rejected"} successfully.`,
+        );
+        fetchListings();
+      } else {
+        toast.error(res?.error || "Action failed.");
       }
     } catch (err) {
-      toast.error(err.message || "Failed to update status.");
+      toast.error(err.message || "Failed to process listing verification.");
     }
   };
-
-  const deleteUser = async (id) => {
-    if (!window.confirm("Are you sure you want to delete this user completely?")) return;
-    try {
-      const res = await adminAPI.deleteUser(id, token);
-      if (res && res.success) {
-        toast.success(res.message || "User deleted.");
-        fetchUsers();
-      } else {
-        toast.error(res?.error || "Delete failed.");
-      }
-    } catch (err) {
-      toast.error(err.message || "Failed to delete user.");
-    }
-  };
-
-  const filtered = users.filter(u =>
-    u.name?.toLowerCase().includes(search.toLowerCase()) ||
-    u.email?.toLowerCase().includes(search.toLowerCase())
-  );
 
   return (
     <DashboardLayout>
       <div className="mb-8">
-        <h1 className="text-3xl font-bold text-slate-800 font-outfit" style={{ fontFamily: 'Outfit, sans-serif' }}>Manage Users</h1>
-        <p className="text-sm mt-1 text-slate-500 font-semibold">{filtered.length} registered users</p>
+        <h1
+          className="text-3xl font-bold text-slate-800 font-outfit"
+          style={{ fontFamily: "Outfit, sans-serif" }}
+        >
+          Verify Listings
+        </h1>
+        <p className="text-sm mt-1 text-slate-500 font-semibold">
+          {listings.filter((l) => l.status === "pending").length} pending
+          reviews
+        </p>
       </div>
 
-      <div className="glass-card p-5 mb-6 bg-white border border-slate-100 rounded-3xl shadow-sm">
-        <div className="relative w-full">
-          <Search size={15} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input 
-            type="text" 
-            value={search} 
-            onChange={e => setSearch(e.target.value)} 
-            placeholder="Search users by name or email..." 
-            className="input-field w-full p-3 pl-12 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm" 
-          />
+      <div className="flex gap-2 mb-6">
+        {["pending", "approved", "all"].map((f) => (
+          <button
+            key={f}
+            onClick={() => setFilter(f)}
+            className={`px-4 py-2.5 rounded-xl text-xs font-semibold capitalize transition-all cursor-pointer ${
+              filter === f
+                ? "bg-indigo-600 text-white shadow-sm"
+                : "bg-white text-slate-500 hover:bg-slate-50 border border-slate-200"
+            }`}
+          >
+            {f}
+          </button>
+        ))}
+      </div>
+
+      {loading ? (
+        <div className="space-y-4">
+          {Array.from({ length: 2 }).map((_, i) => (
+            <div
+              key={i}
+              className="parking-card bg-white border border-slate-100 rounded-3xl p-5 shadow-sm space-y-4"
+            >
+              <Skeleton variant="rect" className="w-full h-44" />
+              <Skeleton variant="text" className="w-3/4 h-6" />
+            </div>
+          ))}
         </div>
-      </div>
-
-      <div className="glass-card bg-white border border-slate-100 rounded-3xl overflow-hidden shadow-sm">
-        {loading ? (
-          <div className="p-6 space-y-4">
-            <Skeleton variant="text" className="w-full h-8" />
-            <Skeleton variant="text" className="w-full h-8" />
-            <Skeleton variant="text" className="w-full h-8" />
-          </div>
-        ) : filtered.length === 0 ? (
-          <p className="text-slate-400 text-sm text-center py-8">No users found.</p>
-        ) : (
-          <div className="table-responsive-wrapper">
-            <table className="data-table w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-slate-50 text-slate-400 text-xs font-bold uppercase tracking-wider border-b border-slate-100">
-                  <th className="p-4">User</th>
-                  <th className="p-4">Contact</th>
-                  <th className="p-4">Joined</th>
-                  <th className="p-4">Status</th>
-                  <th className="p-4">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-700 text-xs font-semibold">
-                {filtered.map((u) => {
-                  const initials = u.name ? u.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() : 'US';
-                  
-                  return (
-                    <tr key={u._id} className="hover:bg-slate-50/50 transition-colors">
-                      <td className="p-4">
-                        <div className="flex items-center gap-3">
-                          <div className="avatar w-10 h-10 text-xs font-bold bg-indigo-50 text-indigo-700 rounded-full flex items-center justify-center shrink-0">{initials}</div>
-                          <div>
-                            <div className="font-bold text-slate-800 text-sm">{u.name}</div>
-                            <div className="text-[10px] text-indigo-600 font-bold capitalize mt-0.5">{u.role}</div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="p-4">
-                        <div className="flex items-center gap-1.5 text-slate-600 mb-0.5"><Mail size={12} /> {u.email}</div>
-                        {u.phone && <div className="flex items-center gap-1.5 text-slate-400 text-[10px]"><Phone size={12} /> {u.phone}</div>}
-                      </td>
-                      <td className="p-4 text-slate-500">{new Date(u.createdAt).toLocaleDateString()}</td>
-                      <td className="p-4">
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                          u.isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
-                        }`}>{u.isActive ? 'Active' : 'Suspended'}</span>
-                      </td>
-                      <td className="p-4">
-                        <div className="flex gap-2">
-                          <button
-                            onClick={() => toggle(u._id)}
-                            className={`flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                              u.isActive 
-                                ? 'bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-600' 
-                                : 'bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-600'
+      ) : listings.length === 0 ? (
+        <div className="glass-card p-12 bg-white border border-slate-100 rounded-3xl text-center text-slate-400">
+          <p className="text-sm font-semibold">
+            No parking listings match the active queue filter.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {listings.map((space) => (
+            <div
+              key={space._id}
+              className="glass-card overflow-hidden bg-white border border-slate-100 rounded-3xl shadow-sm w-full"
+            >
+              <div className="flex flex-col lg:flex-row w-full">
+                <img
+                  src={
+                    space.photos?.[0] ||
+                    "https://images.unsplash.com/photo-1506521788701-1e13a4e33c67?w=600&auto=format&fit=crop"
+                  }
+                  alt={space.name}
+                  className="w-full lg:w-56 h-48 lg:h-40 object-cover shrink-0"
+                />
+                <div className="flex-1 p-5 flex flex-col justify-between">
+                  <div className="w-full">
+                    <div className="flex items-start justify-between mb-2 flex-wrap gap-2">
+                      <div>
+                        <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+                          <h3 className="font-bold text-slate-800 text-base">
+                            {space.name}
+                          </h3>
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full capitalize ${
+                              space.status === "approved"
+                                ? "bg-emerald-100 text-emerald-700"
+                                : space.status === "pending"
+                                  ? "bg-amber-100 text-amber-700"
+                                  : "bg-rose-100 text-rose-700"
                             }`}
                           >
-                            {u.isActive ? <><UserX size={12} /> Suspend</> : <><UserCheck size={12} /> Activate</>}
-                          </button>
-                          {u.role !== 'admin' && (
-                            <button
-                              onClick={() => deleteUser(u._id)}
-                              className="p-1.5 rounded-lg bg-slate-50 hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200 hover:border-rose-200 transition-all cursor-pointer animate-none"
-                              title="Delete Account"
-                            >
-                              <Trash2 size={12} />
-                            </button>
-                          )}
+                            {space.status}
+                          </span>
                         </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+                        <div className="flex items-center gap-1 text-xs text-slate-400 font-semibold">
+                          <MapPin size={13} />
+                          {space.location?.address}, {space.location?.city}
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="font-bold text-slate-800 text-sm">
+                          ₹{space.pricePerHour}/hr
+                        </div>
+                        <div className="text-[10px] text-slate-400 mt-0.5 font-bold">
+                          {space.totalSlots} slots capacity
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-4 text-xs font-semibold text-slate-400 mb-3 flex-wrap">
+                      {space.owner?.name && (
+                        <span>Owner: {space.owner.name}</span>
+                      )}
+                      {space.vehicleTypes && (
+                        <span>Vehicles: {space.vehicleTypes.join(", ")}</span>
+                      )}
+                      {space.rating > 0 && (
+                        <span className="flex items-center gap-1 text-amber-500 font-bold">
+                          <Star
+                            size={12}
+                            className="fill-amber-400 text-amber-400"
+                          />{" "}
+                          {space.rating} ({space.totalReviews || 0} reviews)
+                        </span>
+                      )}
+                    </div>
+
+                    {space.amenities && space.amenities.length > 0 && (
+                      <div className="flex flex-wrap gap-1 mb-4">
+                        {space.amenities.map((a) => (
+                          <span
+                            key={a}
+                            className="text-[9px] font-bold bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full uppercase"
+                          >
+                            {a}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {space.status === "pending" && (
+                    <div className="flex gap-2 mt-4 lg:mt-0 w-full lg:w-auto">
+                      <button
+                        onClick={() => verify(space._id, "approved")}
+                        className="flex-1 lg:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-emerald-600 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 transition-colors cursor-pointer"
+                      >
+                        <CheckCircle size={14} /> Approve Listing
+                      </button>
+                      <button
+                        onClick={() => verify(space._id, "rejected")}
+                        className="flex-1 lg:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 hover:bg-rose-100 transition-colors cursor-pointer"
+                      >
+                        <XCircle size={14} /> Reject
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </DashboardLayout>
   );
 }
