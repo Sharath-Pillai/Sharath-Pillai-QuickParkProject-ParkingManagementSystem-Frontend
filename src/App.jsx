@@ -17,11 +17,11 @@ import MyBookings from "./pages/user/MyBookings";
 
 // // Owner Pages
 import OwnerDashboard from "./pages/owner/OwnerDashboard";
-// import ManageSpaces from "./pages/owner/ManageSpaces";
+import ManageSpaces from "./pages/owner/ManageSpace";
 import AddParkingSpace from "./pages/owner/AddParkingSpace";
-// import OwnerBookings from "./pages/owner/OwnerBookings";
-// import AvailabilityCalendar from "./pages/owner/AvailabilityCalendar";
-// import Earnings from "./pages/owner/Earnings";
+import OwnerBookings from "./pages/owner/OwnerBookings";
+import AvailabilityCalendar from "./pages/owner/AvailabilityCalendar";
+import Earnings from "./pages/owner/Earnings";
 
 // Admin Pages
 import AdminDashboard from "./pages/admin/AdminDashboard";
