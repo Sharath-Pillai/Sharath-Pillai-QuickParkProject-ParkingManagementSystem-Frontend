@@ -13,18 +13,20 @@ const getHeaders = (token) => {
 // Auth API
 export const authAPI = {
   register: (data) =>
+    
     fetch(`${API_URL}/auth/register`, {
       method: "POST",
       headers: getHeaders(),
       body: JSON.stringify(data),
     }).then((res) => res.json()),
 
-  login: (data) => //this is the file which connect with backend
-    fetch(`${API_URL}/auth/login`, {
+  login: (data) =>{
+    console.log(data); //this is the file which connect with backend
+    return fetch(`${API_URL}/auth/login`, {
       method: "POST",
       headers: getHeaders(),
       body: JSON.stringify(data),
-    }).then((res) => res.json()),//is .then give promise?
+    }).then((res) => res.json())},//is .then give promise?
   
   getMe: (token) =>
     fetch(`${API_URL}/auth/me`, {

@@ -23,8 +23,9 @@ export default function LoginPage() {
   const navigate = useNavigate();
 
   const handleLogin = async (e) => {
-    console.log(e)
+    console.log(e);
     e.preventDefault();
+    console.log(email);
     if (!email || !password) {
       toast.error("Please fill in all fields.");
       return;
@@ -32,6 +33,7 @@ export default function LoginPage() {
 
     setLoading(true);
     try {
+      
       const response = await login(email, password);
       if (response?.success) {
         toast.success(`Welcome back, ${response.user.name}!`);
@@ -53,11 +55,11 @@ export default function LoginPage() {
           errorMsg.toLowerCase().includes("pending")
         ) {
           toast.warning(
-            "⏳ Your owner account is awaiting admin approval. You'll be notified once verified."
+            "⏳ Your owner account is awaiting admin approval. You'll be notified once verified.",
           );
         } else {
           toast.error(
-            errorMsg || "Login failed. Please check your credentials."
+            errorMsg || "Login failed. Please check your credentials.",
           );
         }
       }

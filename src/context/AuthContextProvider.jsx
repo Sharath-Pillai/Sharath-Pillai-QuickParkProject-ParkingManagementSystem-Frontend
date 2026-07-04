@@ -24,7 +24,11 @@ export const AuthProvider = ({ children }) => {
   const login = async (email, password) => {
     setLoading(true);
     try {
+      console.log("second");
+
       const response = await authAPI.login({ email, password });
+      console.log("3rd");//above line has problem response not comming.
+
       if (response.success && response.token) {
         const enrichedUser = {
           ...response.user,
@@ -51,10 +55,14 @@ export const AuthProvider = ({ children }) => {
     setLoading(true);
     try {
       const response = await authAPI.register(data);
-      console.log(response)
+      console.log(response);
       if (response.success && response.token) {
         // Owners require admin approval — don't auto-login them
-        if (response.user && response.user.role === "owner" && !response.user.verified) {
+        if (
+          response.user &&
+          response.user.role === "owner" &&
+          !response.user.verified
+        ) {
           return { success: true, pendingApproval: true, user: response.user };
         }
         const enrichedUser = {
