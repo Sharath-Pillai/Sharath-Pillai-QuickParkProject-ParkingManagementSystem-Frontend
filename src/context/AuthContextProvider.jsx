@@ -24,11 +24,7 @@ export const AuthProvider = ({ children }) => {
   const login = async (email, password) => {
     setLoading(true);
     try {
-      console.log("second");
-
       const response = await authAPI.login({ email, password });
-      console.log("3rd");//above line has problem response not comming.
-
       if (response.success && response.token) {
         const enrichedUser = {
           ...response.user,
@@ -41,11 +37,7 @@ export const AuthProvider = ({ children }) => {
         return { success: false, error: response.error || "Login failed" };
       }
     } catch (error) {
-      console.error("Login context error:", error);
-      return {
-        success: false,
-        error: error.message || "Network error occurred",
-      };
+      return { success: false, error: error.message || "Network error occurred" };
     } finally {
       setLoading(false);
     }
@@ -55,14 +47,8 @@ export const AuthProvider = ({ children }) => {
     setLoading(true);
     try {
       const response = await authAPI.register(data);
-      console.log(response);
       if (response.success && response.token) {
-        // Owners require admin approval — don't auto-login them
-        if (
-          response.user &&
-          response.user.role === "owner" &&
-          !response.user.verified
-        ) {
+        if (response.user && response.user.role === "owner" && !response.user.verified) {
           return { success: true, pendingApproval: true, user: response.user };
         }
         const enrichedUser = {
@@ -73,17 +59,10 @@ export const AuthProvider = ({ children }) => {
         setToken(response.token);
         return { success: true, user: enrichedUser };
       } else {
-        return {
-          success: false,
-          error: response.error || "Registration failed",
-        };
+        return { success: false, error: response.error || "Registration failed" };
       }
     } catch (error) {
-      console.error("Registration context error:", error);
-      return {
-        success: false,
-        error: error.message || "Network error occurred",
-      };
+      return { success: false, error: error.message || "Network error occurred" };
     } finally {
       setLoading(false);
     }
@@ -96,7 +75,6 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem("quickpark_user");
   };
 
-  // Sync token and user to localStorage
   useEffect(() => {
     if (token) {
       localStorage.setItem("token", token);
@@ -113,7 +91,6 @@ export const AuthProvider = ({ children }) => {
     }
   }, [user]);
 
-  // Load user profile on mount if token exists (run once only)
   useEffect(() => {
     const initAuth = async () => {
       const storedToken = localStorage.getItem("token");
@@ -121,29 +98,21 @@ export const AuthProvider = ({ children }) => {
         try {
           const res = await authAPI.getMe(storedToken);
           if (res.success && res.user) {
-            setUser({
-              ...res.user,
-              avatar: getAvatarInitials(res.user.name),
-            });
+            setUser({ ...res.user, avatar: getAvatarInitials(res.user.name) });
           } else {
-            // Token invalid or expired
             logout();
           }
-        } catch (error) {
-          console.error("Failed to initialize user session:", error);
+        } catch {
           logout();
         }
       }
       setLoading(false);
     };
-
     initAuth();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <AuthContext.Provider
-      value={{ user, token, login, logout, register, loading, setUser }}
-    >
+    <AuthContext.Provider value={{ user, token, login, logout, register, loading, setUser }}>
       {!loading && children}
     </AuthContext.Provider>
   );

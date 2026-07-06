@@ -23,9 +23,7 @@ export default function LoginPage() {
   const navigate = useNavigate();
 
   const handleLogin = async (e) => {
-    console.log(e);
     e.preventDefault();
-    console.log(email);
     if (!email || !password) {
       toast.error("Please fill in all fields.");
       return;
@@ -64,7 +62,6 @@ export default function LoginPage() {
         }
       }
     } catch (error) {
-      console.error("Login page error:", error);
       toast.error(error.message || "An error occurred during sign in.");
     } finally {
       setLoading(false);

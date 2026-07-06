@@ -1,14 +1,8 @@
-const API_URL =
-  import.meta.env.VITE_API_URL ||
-  (import.meta.env.PROD ? "/api" : "http://localhost:5000/api");
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 
 const getHeaders = (token) => {
-  const headers = {
-    "Content-Type": "application/json",
-  };
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
+  const headers = { "Content-Type": "application/json" };
+  if (token) headers.Authorization = `Bearer ${token}`;
   return headers;
 };
 
@@ -21,14 +15,12 @@ export const authAPI = {
       body: JSON.stringify(data),
     }).then((res) => res.json()),
 
-  login: (data) => {
-    console.log(data); //this is the file which connect with backend
-    return fetch(`${API_URL}/auth/login`, {
+  login: (data) =>
+    fetch(`${API_URL}/auth/login`, {
       method: "POST",
       headers: getHeaders(),
       body: JSON.stringify(data),
-    }).then((res) => res.json());
-  }, //is .then give promise?
+    }).then((res) => res.json()),
 
   getMe: (token) =>
     fetch(`${API_URL}/auth/me`, {
@@ -36,7 +28,7 @@ export const authAPI = {
     }).then((res) => res.json()),
 };
 
-// Users API (Profile & KYC)
+// Users API
 export const usersAPI = {
   getProfile: (token) =>
     fetch(`${API_URL}/users/profile`, {
@@ -63,17 +55,11 @@ export const parkingSlotsAPI = {
   getAll: (query = {}) => {
     const params = new URLSearchParams();
     Object.keys(query).forEach((key) => {
-      if (
-        query[key] !== undefined &&
-        query[key] !== null &&
-        query[key] !== ""
-      ) {
+      if (query[key] !== undefined && query[key] !== null && query[key] !== "") {
         params.append(key, query[key]);
       }
     });
-    return fetch(`${API_URL}/parking-slots?${params}`).then((res) =>
-      res.json(),
-    );
+    return fetch(`${API_URL}/parking-slots?${params}`).then((res) => res.json());
   },
 
   getById: (id) =>
@@ -246,10 +232,4 @@ export const adminAPI = {
     }).then((res) => res.json()),
 };
 
-export default {
-  authAPI,
-  usersAPI,
-  parkingSlotsAPI,
-  bookingsAPI,
-  adminAPI,
-};
+export default { authAPI, usersAPI, parkingSlotsAPI, bookingsAPI, adminAPI };

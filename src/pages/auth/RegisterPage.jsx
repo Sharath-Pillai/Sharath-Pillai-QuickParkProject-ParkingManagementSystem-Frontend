@@ -121,7 +121,6 @@ export default function RegisterPage() {
         toast.error(response?.error || "Registration failed. Please check details.");
       }
     } catch (error) {
-      console.error("Registration error:", error);
       toast.error(error.message || "An error occurred during registration.");
     } finally {
       setLoading(false);
